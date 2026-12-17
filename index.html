@@ -1,0 +1,335 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>텐션 음정 퀴즈</title>
+<meta name="claude:search" content="재즈 화성의 텐션 음(♭9, 9, ♯9, 11, ♯11, ♭13, 13)을 익히는 퀴즈 웹앱입니다. 랜덤 코드와 텐션 음을 소리로 듣거나 건반 화면으로 보고 텐션 이름을 맞히거나, 코드와 텐션 이름을 보고 실제 음을 건반에서 찾습니다. 근음을 고정해 한 조씩 연습할 수도 있습니다. 텐션별 정답률과 반응 시간을 막대로 보여 주고 기록을 코드로 다른 기기에 옮길 수 있는 귀 훈련, 화성학 연습 도구입니다.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+KR:wght@400;600;700&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#140b0e);--ink:light-dark(#1b1214,#f4ecee);--mute:light-dark(#6b5a5e,#b8a6aa);--band:light-dark(#6d1a27,#3f0d16);--line:light-dark(#eadfe1,#33222a);--panel:light-dark(#f7f1f2,#1e1216);--ct:#f3c34f;--tn:#2a5cff;--bad:#e5484d}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0}
+body{background:var(--bg);color:var(--ink);font:16px/1.55 "IBM Plex Sans KR",system-ui,sans-serif;overflow-x:clip}
+.band{padding-block:clamp(24px,4vw,56px);padding-left:max(5vw,16px);padding-right:max(5vw,16px)}
+.wrap{max-width:1240px;margin:0 auto}
+button{font:inherit;color:inherit;cursor:pointer;border:0;border-radius:12px;min-height:44px;padding:0 16px}
+button:focus-visible{outline:3px solid var(--tn);outline-offset:2px}
+.scroll{overflow-x:auto}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+
+<style>
+#stage{background:var(--band);color:#fff;transition:background .2s}
+#stage.good{background:#15803d}
+#stage.miss{background:#2a070d}
+@keyframes pop{0%{transform:scale(.85);opacity:0}60%{transform:scale(1.08)}100%{transform:scale(1);opacity:1}}
+#top{display:flex;flex-wrap:wrap;gap:12px 24px;align-items:baseline;justify-content:space-between;margin-bottom:20px}
+h1{font-size:clamp(30px,4.4vw,48px);line-height:1.05;margin:0;font-weight:700}
+#score{display:flex;gap:20px;font-size:15px;opacity:.9}
+#score b{font-size:22px;display:block;line-height:1.1}
+#q{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:16px;align-items:center;margin-bottom:20px}
+#chord{font-size:clamp(44px,8vw,84px);font-weight:700;line-height:1}
+#ask{font-size:clamp(18px,2.4vw,24px);margin-top:8px;opacity:.95}
+#ask em{font-style:normal;background:var(--tn);padding:2px 10px;border-radius:8px}
+#acts{display:flex;gap:8px;flex-wrap:wrap;justify-content:flex-end}
+#acts button{background:rgba(255,255,255,.14);color:#fff}
+#acts #play{background:#fff;color:var(--band);font-weight:700}
+#kbw{background:#1a0a0e;border-radius:16px;padding:12px 12px 14px}
+#kb{position:relative;height:clamp(150px,20vw,210px);min-width:560px;user-select:none}
+.k{position:absolute;top:0;display:flex;align-items:flex-end;justify-content:center;font-size:13px;font-weight:700;padding-bottom:8px;text-align:center;line-height:1.15}
+.w{height:100%;background:#fbf7f5;border:1px solid #2a1418;border-radius:0 0 8px 8px;color:#1b1214;z-index:1}
+.b{height:62%;background:#1b1214;border-radius:0 0 6px 6px;color:#fff;z-index:2;font-size:12px}
+.k.ct.w{background:var(--ct)}.k.ct.b{background:#c9961c}
+.k.tn{background:var(--tn)!important;color:#fff}
+.k.bad{background:var(--bad)!important;color:#fff}
+.k.pick{cursor:pointer}.k.pick:hover{filter:brightness(.93)}
+#fb{min-height:30px;margin-top:14px;font-size:18px;font-weight:600}
+#fb span{display:inline-block;font-size:28px;font-weight:700;animation:pop .35s ease-out}
+#fb .ok{color:#fff}#fb .no{color:#ffb3b6}
+#legend{display:flex;gap:16px;flex-wrap:wrap;font-size:14px;margin-top:6px;opacity:.85}
+#legend i{display:inline-block;width:14px;height:14px;border-radius:4px;vertical-align:-2px;margin-right:6px}
+@media(max-width:560px){#q{grid-template-columns:1fr}#acts{justify-content:flex-start}}
+@media(max-width:700px){#kb{min-width:0}}
+</style>
+<section id="stage" class="band"><div class="wrap">
+  <div id="top">
+    <h1>텐션 음정 퀴즈</h1>
+    <div id="score"><span><b id="sc">0 / 0</b>정답</span><span><b id="st">0</b>연속</span><span><b id="bs">0</b>최고 연속</span></div>
+  </div>
+  <div id="q">
+    <div><div id="chord">C7</div><div id="ask"></div></div>
+    <div id="acts">
+      <button id="play" type="button">▶ 듣기 <small>(Space)</small></button>
+      <button id="skip" type="button">정답 보기</button>
+      <button id="next" type="button">다음 <small>(Enter)</small></button>
+    </div>
+  </div>
+  <div id="kbw" class="scroll"><div id="kb"></div></div>
+  <div id="legend"><span><i style="background:var(--ct)"></i>코드 구성음</span><span><i style="background:var(--tn)"></i>텐션</span><span><i style="background:var(--bad)"></i>내가 고른 오답</span></div>
+  <div id="fb"></div>
+</div></section>
+
+<style>
+#ans{background:var(--panel)}
+#ans h2,#set h2,#stat h2{font-size:22px;margin:0 0 12px;line-height:1.2}
+#btns{display:grid;grid-template-columns:repeat(auto-fit,minmax(88px,1fr));gap:10px}
+#btns button{background:var(--bg);border:2px solid var(--line);font-size:22px;font-weight:700;min-height:64px;display:flex;flex-direction:column;align-items:center;justify-content:center;line-height:1.1}
+#btns button small{font-size:13px;font-weight:400;color:var(--mute)}
+#btns button:hover{border-color:var(--tn)}
+#btns button.right{background:var(--tn);border-color:var(--tn);color:#fff}
+#btns button.right small{color:#dfe7ff}
+#btns button.wrong{background:var(--bad);border-color:var(--bad);color:#fff}
+#hint{color:var(--mute);font-size:14px;margin-top:10px}
+</style>
+<section id="ans" class="band"><div class="wrap">
+  <h2 id="ansT">정답 고르기</h2>
+  <div id="btns"></div>
+  <div id="hint"></div>
+</div></section>
+
+<style>
+#cols{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,420px),1fr));gap:clamp(24px,4vw,56px)}
+.row{margin-bottom:18px}
+.lab{font-weight:600;margin-bottom:8px;font-size:15px}
+.seg,.chips{display:flex;flex-wrap:wrap;gap:8px}
+.seg button,.chips button{background:var(--panel);border:2px solid var(--line);font-size:15px;padding:0 14px}
+.seg button[aria-pressed=true],.chips button[aria-pressed=true]{background:var(--band);border-color:var(--band);color:#fff}
+.note{font-size:14px;color:var(--mute);margin-top:6px}
+.bar{display:grid;grid-template-columns:44px minmax(0,1fr) auto;gap:10px;align-items:center;margin-bottom:10px;font-size:15px}
+.bar b{font-size:18px}
+.track{height:26px;background:var(--panel);border-radius:8px;overflow:hidden}
+.fill{height:100%;background:var(--tn);border-radius:8px}
+.bar span{color:var(--mute);font-size:14px;text-align:end;white-space:nowrap}
+#sync{margin-top:24px}
+#code{width:100%;margin-top:8px;font:16px/1.4 ui-monospace,monospace;padding:10px;border:2px solid var(--line);border-radius:12px;background:var(--panel);color:var(--ink);resize:vertical}
+#reset,#allr{background:var(--panel);border:2px solid var(--line);margin-top:8px;font-size:15px}
+</style>
+<section class="band"><div class="wrap" id="cols">
+  <div id="set">
+    <h2>문제 설정</h2>
+    <div class="row"><div class="lab">문제 방식</div><div class="seg" id="mode"></div>
+      <div class="note">이름 맞히기: 들리거나 보이는 텐션의 이름을 고릅니다. 음 찾기: "E♭7의 ♭13"처럼 주어진 텐션의 실제 음을 고릅니다.</div></div>
+    <div class="row"><div class="lab">제시 방법</div><div class="seg" id="show"></div></div>
+    <div class="row"><div class="lab">코드 종류</div><div class="chips" id="chs"></div></div>
+    <div class="row"><div class="lab">근음</div><div class="chips" id="rts"></div>
+      <div class="note">모두 선택된 상태에서 근음 하나를 누르면 그 근음만 남아요. 그다음 다른 근음을 눌러 하나씩 더해 가며 넓혀 보세요.</div><button id="allr" type="button">근음 모두 선택</button></div>
+    <div class="row"><div class="lab">출제할 텐션</div><div class="chips" id="tns"></div></div>
+    <div class="row"><div class="lab">옵션</div><div class="chips" id="opts"></div>
+      <div class="note">'어울리는 텐션만'을 켜면 코드마다 실제로 쓰이는 텐션만 나옵니다(예: maj7에서 11, m7에서 ♭9 제외). 코드 구성음과 같은 음이 되는 텐션은 항상 빠집니다.</div></div>
+  </div>
+  <div id="stat">
+    <h2>텐션별 기록</h2>
+    <div id="bars"></div>
+    <div class="note">막대는 정답률, 오른쪽은 문제 수와 정답일 때의 평균 반응 시간입니다. 이 브라우저에만 저장됩니다.</div>
+    <button id="reset" type="button">기록 초기화</button>
+    <div id="sync">
+      <div class="lab">다른 기기로 기록 옮기기</div>
+      <div class="seg"><button id="exp" type="button">기록 내보내기</button><button id="imp" type="button">기록 가져오기</button></div>
+      <textarea id="code" rows="3" placeholder="내보낸 코드가 여기 나오고, 가져올 때는 여기에 붙여 넣어요" spellcheck="false"></textarea>
+      <div class="note" id="smsg">내보내기를 누르면 코드가 복사돼요. 다른 기기에서 붙여 넣고 가져오기를 누르면 그쪽 기록에 더해져요. 같은 코드를 두 번 가져오면 두 번 더해져요.</div>
+    </div>
+  </div>
+</div></section>
+
+<style>
+@keyframes slin{from{transform:translateX(48px);opacity:0}to{transform:none;opacity:1}}
+.slin{animation:slin .25s ease-out}
+#stage{touch-action:pan-y}
+@media(max-width:700px){
+#stage{padding-top:14px;padding-bottom:10px}
+#top{margin-bottom:8px;gap:8px;align-items:center}
+h1{font-size:20px}
+#score{gap:14px;font-size:13px}#score b{font-size:17px}
+#q{gap:10px;margin-bottom:10px}
+#chord{font-size:40px}#ask{font-size:16px;margin-top:4px}
+#acts{flex-wrap:nowrap}#acts button{flex:1 1 auto;padding:0 10px;font-size:15px}#acts small{display:none}
+#kbw{padding:6px}#kb{height:min(150px,24vh)}
+.k{font-size:12px;padding-bottom:5px;letter-spacing:-.04em}.b{font-size:11px}
+#legend{display:none}
+#fb{margin-top:8px;font-size:15px}#fb span{font-size:20px}
+#ans{padding-top:12px;padding-bottom:16px}
+#ans h2,#hint{display:none}
+#btns{grid-template-columns:repeat(4,minmax(0,1fr));gap:8px}
+#btns button{min-height:50px;font-size:19px;padding:0 4px}
+#btns button[data-pc]{font-size:14px;min-height:46px}
+}
+</style>
+<script>
+{
+const $=i=>document.getElementById(i);
+const L='CDEFGAB',NAT=[0,2,4,5,7,9,11];
+const TEN=[{k:'b9',t:'♭9',s:1,d:1},{k:'9',t:'9',s:2,d:1},{k:'#9',t:'♯9',s:3,d:1},{k:'11',t:'11',s:5,d:3},{k:'#11',t:'♯11',s:6,d:3},{k:'b13',t:'♭13',s:8,d:5},{k:'13',t:'13',s:9,d:5}];
+const CH=[
+ {id:'maj7',sym:'maj7',tn:[0,4,7,11],lb:['R','3','5','7'],av:['9','#11','13']},
+ {id:'7',sym:'7',tn:[0,4,7,10],lb:['R','3','5','♭7'],av:['b9','9','#9','#11','b13','13']},
+ {id:'m7',sym:'m7',tn:[0,3,7,10],lb:['R','♭3','5','♭7'],av:['9','11','13']},
+ {id:'m7b5',sym:'m7♭5',tn:[0,3,6,10],lb:['R','♭3','♭5','♭7'],av:['9','11','b13']},
+ {id:'dim7',sym:'dim7',tn:[0,3,6,9],lb:['R','♭3','♭5','♭♭7'],av:['9','11','b13']},
+ {id:'mM7',sym:'m(maj7)',tn:[0,3,7,11],lb:['R','♭3','5','7'],av:['9','11','13']},
+ {id:'6',sym:'6',tn:[0,4,7,9],lb:['R','3','5','6'],av:['9','#11']},
+ {id:'m6',sym:'m6',tn:[0,3,7,9],lb:['R','♭3','5','6'],av:['9','11']},
+ {id:'7sus4',sym:'7sus4',tn:[0,5,7,10],lb:['R','4','5','♭7'],av:['b9','9','13']}];
+const ROOTS=['C','Db','D','Eb','E','F','F#','Gb','G','Ab','A','Bb','B'].map(n=>{const l=L.indexOf(n[0]);let a=0;for(const c of n.slice(1))a+=c==='#'?1:-1;return{l,pc:(NAT[l]+a+12)%12,n}});
+const PCN=['C','C♯/D♭','D','D♯/E♭','E','F','F♯/G♭','G','G♯/A♭','A','A♯/B♭','B'];
+const pretty=n=>n[0]+n.slice(1).replace(/#/g,'♯').replace(/b/g,'♭');
+const acc=a=>a>0?'♯'.repeat(a):'♭'.repeat(-a);
+const spell=(r,s,d)=>{const l=(r.l+d)%7,pc=(r.pc+s)%12;let a=((pc-NAT[l])%12+12)%12;if(a>6)a-=12;return L[l]+acc(a)};
+const LO=48,HI=84,BLK=[1,3,6,8,10];
+
+const load=(k,d)=>{try{const v=JSON.parse(localStorage.getItem(k));return v?Object.assign(d,v):d}catch(e){return d}};
+const save=(k,v)=>{try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}};
+const S=load('tq-set-v1',{mode:'name',show:'both',chs:['maj7','7','m7','m7b5'],tns:TEN.map(t=>t.k),rts:ROOTS.map(r=>r.n),nat:true,name:true,auto:true});
+let ST=load('tq-stat-v1',{});
+const ses={n:0,c:0,st:0,bs:0};
+let Q=null,ctx=null,bus=null;
+
+// keyboard
+const kb=$('kb'),mq=matchMedia('(max-width:700px)');
+let keys=[],rng='';
+function build(){
+ let lo=LO,hi=HI;
+ if(mq.matches)hi=83;
+ if(lo+'-'+hi===rng)return;rng=lo+'-'+hi;
+ const whites=[];for(let m=lo;m<=hi;m++)if(!BLK.includes(m%12))whites.push(m);
+ const w=100/whites.length;let h='',wi=0;
+ for(let m=lo;m<=hi;m++){
+  if(BLK.includes(m%12))h+=`<div class="k b" data-m="${m}" style="left:${wi*w-w*.31}%;width:${w*.62}%"></div>`;
+  else{h+=`<div class="k w" data-m="${m}" style="left:${wi*w}%;width:${w}%"></div>`;wi++}
+ }
+ kb.innerHTML=h;keys=[...kb.children];
+}
+const keyOf=m=>keys.find(k=>+k.dataset.m===m);
+
+// audio
+function audio(){
+ if(!ctx){const A=window.AudioContext||window.webkitAudioContext;if(!A)return null;ctx=new A();
+  const c=ctx.createDynamicsCompressor();c.connect(ctx.destination);ctx.out=ctx.createGain();ctx.out.gain.value=.5;ctx.out.connect(c)}
+ if(ctx.state==='suspended')ctx.resume();return ctx;
+}
+function fresh(){
+ if(bus){const b=bus,t=ctx.currentTime;b.gain.cancelScheduledValues(t);b.gain.setValueAtTime(b.gain.value,t);b.gain.linearRampToValueAtTime(0,t+.06);setTimeout(()=>b.disconnect(),200)}
+ bus=ctx.createGain();bus.connect(ctx.out);
+}
+function tone(m,t,dur){
+ const f=440*2**((m-69)/12),g=ctx.createGain(),lp=ctx.createBiquadFilter();
+ lp.type='lowpass';lp.frequency.setValueAtTime(Math.min(f*7,9000),t);lp.frequency.exponentialRampToValueAtTime(Math.max(f*1.5,300),t+dur);
+ g.gain.setValueAtTime(0,t);g.gain.linearRampToValueAtTime(.22,t+.008);g.gain.exponentialRampToValueAtTime(.001,t+dur);
+ g.connect(lp);lp.connect(bus);
+ [[1,'triangle',1],[2,'sine',.35],[3,'sine',.12]].forEach(([h,tp,a])=>{const o=ctx.createOscillator(),og=ctx.createGain();o.type=tp;o.frequency.value=f*h;og.gain.value=a;o.connect(og);og.connect(g);o.start(t);o.stop(t+dur+.05)});
+}
+const chordM=()=>Q.ch.tn.map(x=>Q.mr+x);
+const tenM=()=>Q.mr+12+Q.t.s;
+function play(after){
+ if(!Q||!audio())return;fresh();const t=ctx.currentTime+.07;
+ if(Q.kind==='find'&&!Q.done){chordM().forEach(m=>tone(m,t,1.8));return}
+ if(after){tone(tenM(),t,1.2);[...chordM(),tenM()].forEach(m=>tone(m,t+.7,2.2));return}
+ chordM().forEach(m=>tone(m,t,1.4));tone(tenM(),t+.95,1.1);[...chordM(),tenM()].forEach(m=>tone(m,t+1.9,2.4));
+}
+
+// question
+const pick=a=>a[Math.floor(Math.random()*a.length)];
+function cands(ch){return TEN.filter(t=>S.tns.includes(t.k)&&(!S.nat||ch.av.includes(t.k))&&!ch.tn.includes(t.s%12))}
+function newQ(){
+ const pool=CH.filter(c=>S.chs.includes(c.id)&&cands(c).length);
+ if(!pool.length){Q=null;$('chord').textContent='—';$('ask').textContent='선택한 코드와 텐션 조합으로 낼 수 있는 문제가 없어요. 설정을 넓혀 주세요.';paint();$('btns').innerHTML='';return}
+ const ch=pick(pool),r=pick(ROOTS.filter(x=>S.rts.includes(x.n))),t=pick(cands(ch));
+ const kind=S.mode==='mix'?pick(['name','find']):S.mode;
+ Q={ch,r,t,kind,mr:LO+r.pc,done:false,t0:performance.now(),bad:null};
+ render();if(S.show!=='eye')play();if(kind==='name'&&S.show==='ear')Q.t0+=1020;
+}
+function cname(){return pretty(Q.r.n)+Q.ch.sym}
+function render(){
+ const f=Q.kind==='find';
+ $('chord').textContent=(f||S.name||Q.done)?cname():'? 코드';
+ $('ask').innerHTML=f?`이 코드의 <em>${Q.t.t}</em> 는 어떤 음?`:(S.show==='ear'?'들리는 텐션은?':'파란 건반의 텐션은?');
+ $('ansT').textContent=f?'음 고르기 — 건반을 눌러도 돼요':'텐션 이름 고르기';
+ $('fb').innerHTML='';$('stage').classList.remove('good','miss');
+ for(const id of ['q','kbw']){const e=$(id);e.classList.remove('slin');void e.offsetWidth;e.classList.add('slin')}
+ const tl=TEN.filter(t=>S.tns.includes(t.k));
+ $('btns').innerHTML=f?PCN.map((n,i)=>`<button type="button" data-pc="${i}">${n}</button>`).join(''):tl.map(t=>`<button type="button" data-k="${t.k}">${t.t}</button>`).join('');
+ $('hint').textContent=f?'컴퓨터 키보드: A W S E D F T G Y H U J = C부터 B까지':'단축키: 키보드 숫자 1–'+tl.length+' (왼쪽 버튼부터 차례로)';
+ paint();
+}
+function paint(){
+ build();
+ keys.forEach(k=>{k.className='k '+(BLK.includes(k.dataset.m%12)?'b':'w');k.textContent=''});
+ if(!Q)return;
+ const vis=Q.done||S.show!=='ear';
+ if(Q.kind==='find'&&!Q.done)keys.forEach(k=>k.classList.add('pick'));
+ if(vis)chordM().forEach((m,i)=>{const k=keyOf(m);k.classList.add('ct');k.textContent=Q.ch.lb[i]});
+ if(Q.bad!=null){const k=keyOf(Q.bad);if(k){k.classList.add('bad');k.textContent='✕'}}
+ if(Q.done||(vis&&Q.kind==='name')){const k=keyOf(tenM());k.classList.add('tn');k.innerHTML=Q.done?`${Q.t.t}<br>${pretty(spell(Q.r,Q.t.s,Q.t.d))}`:'?'}
+}
+function finish(ok,skipped){
+ Q.done=true;const ms=Math.max(0,performance.now()-Q.t0),k=Q.t.k;
+ const s=ST[k]||(ST[k]={n:0,c:0,ms:0});s.n++;if(ok){s.c++;s.ms+=ms}save('tq-stat-v1',ST);
+ ses.n++;if(ok){ses.c++;ses.st++;ses.bs=Math.max(ses.bs,ses.st)}else ses.st=0;
+ const sp=spell(Q.r,Q.t.s,Q.t.d),enh=/♯♯|♭♭|^(E♯|B♯|F♭|C♭)/.test(pretty(sp))?` (= ${PCN[(Q.r.pc+Q.t.s)%12]})`:'';
+ $('fb').innerHTML=`<span class="${ok?'ok':'no'}">${skipped?'정답':ok?'정답!':'아쉬워요'}</span> — ${cname()}의 ${Q.t.t} = ${pretty(sp)}${enh}${ok?` · ${(ms/1000).toFixed(1)}초`:''}`;
+ $('chord').textContent=cname();
+ $('stage').classList.add(ok?'good':'miss');
+ [...$('btns').children].forEach(b=>{if(b.dataset.k===k||(b.dataset.pc!=null&&+b.dataset.pc===(Q.r.pc+Q.t.s)%12))b.classList.add('right')});
+ paint();score();bars();
+ if(Q.kind==='find')play(true);
+ if(ok&&S.auto)setTimeout(()=>{if(Q&&Q.done)newQ()},Q.kind==='find'?1900:1200);
+}
+function answerK(k,btn){if(!Q||Q.done)return;const ok=k===Q.t.k;if(!ok)btn.classList.add('wrong');finish(ok)}
+function answerPc(pc,m){if(!Q||Q.done)return;const ok=pc===(Q.r.pc+Q.t.s)%12;if(!ok){Q.bad=m??(LO+12+pc);const b=[...$('btns').children].find(b=>+b.dataset.pc===pc);if(b)b.classList.add('wrong')}finish(ok)}
+function score(){$('sc').textContent=`${ses.c} / ${ses.n}`;$('st').textContent=ses.st;$('bs').textContent=ses.bs}
+function bars(){
+ $('bars').innerHTML=TEN.map(t=>{const s=ST[t.k]||{n:0,c:0,ms:0},p=s.n?Math.round(s.c/s.n*100):0;
+  return `<div class="bar"><b>${t.t}</b><div class="track"><div class="fill" style="width:${p}%"></div></div><span>${s.n?`${p}% · ${s.n}문제${s.c?` · ${(s.ms/s.c/1000).toFixed(1)}초`:''}`:'기록 없음'}</span></div>`}).join('');
+}
+
+// settings UI
+function seg(id,key,items){const el=$(id);const draw=()=>el.innerHTML=items.map(([v,t])=>`<button type="button" data-v="${v}" aria-pressed="${S[key]===v}">${t}</button>`).join('');draw();
+ el.onclick=e=>{const b=e.target.closest('button');if(!b)return;S[key]=b.dataset.v;save('tq-set-v1',S);draw();newQ()}}
+function chips(id,key,items){const el=$(id);const draw=()=>el.innerHTML=items.map(([v,t])=>`<button type="button" data-v="${v}" aria-pressed="${S[key].includes(v)}">${t}</button>`).join('');draw();
+ el.onclick=e=>{const b=e.target.closest('button');if(!b)return;const v=b.dataset.v,a=S[key];if(a.includes(v)){if(a.length>1)a.splice(a.indexOf(v),1)}else a.push(v);save('tq-set-v1',S);draw();newQ()}}
+seg('mode','mode',[['name','이름 맞히기'],['find','음 찾기'],['mix','섞어서']]);
+seg('show','show',[['both','소리 + 건반'],['ear','소리만'],['eye','건반만']]);
+chips('chs','chs',CH.map(c=>[c.id,'C'+c.sym]));
+chips('tns','tns',TEN.map(t=>[t.k,t.t]));
+const rootChips=()=>{chips('rts','rts',ROOTS.map(r=>[r.n,pretty(r.n)]));const el=$('rts'),f=el.onclick;el.onclick=e=>{const b=e.target.closest('button');if(b&&S.rts.length===ROOTS.length){S.rts=[b.dataset.v];save('tq-set-v1',S);rootChips();newQ();return}f(e)}};rootChips();
+$('allr').onclick=()=>{S.rts=ROOTS.map(r=>r.n);save('tq-set-v1',S);rootChips();newQ()};
+{const el=$('opts'),O=[['nat','어울리는 텐션만'],['name','코드 이름 표시'],['auto','맞히면 자동으로 다음']];
+ const draw=()=>el.innerHTML=O.map(([v,t])=>`<button type="button" data-v="${v}" aria-pressed="${!!S[v]}">${t}</button>`).join('');draw();
+ el.onclick=e=>{const b=e.target.closest('button');if(!b)return;S[b.dataset.v]=!S[b.dataset.v];save('tq-set-v1',S);draw();b.dataset.v==='name'&&Q?render():newQ()}}
+
+// events
+$('btns').onclick=e=>{const b=e.target.closest('button');if(!b)return;audio();b.dataset.k?answerK(b.dataset.k,b):answerPc(+b.dataset.pc)};
+kb.onclick=e=>{const k=e.target.closest('.k');if(!k||!Q)return;audio();if(Q.kind==='find'&&!Q.done)answerPc(k.dataset.m%12,+k.dataset.m);else{fresh();tone(+k.dataset.m,ctx.currentTime+.07,1.2)}};
+$('play').onclick=()=>play(Q&&Q.done&&Q.kind==='find');
+$('skip').onclick=()=>{if(Q&&!Q.done)finish(false,true)};
+$('next').onclick=()=>{audio();newQ()};
+$('reset').onclick=()=>{ST={};save('tq-stat-v1',ST);bars()};
+$('exp').onclick=()=>{const c='TQ1:'+btoa(JSON.stringify(ST));$('code').value=c;$('code').select();
+ const ok=()=>$('smsg').textContent='코드를 복사했어요. 다른 기기에서 붙여 넣고 가져오기를 누르세요.',no=()=>$('smsg').textContent='자동 복사가 막혔어요. 위 칸의 코드를 직접 복사해 주세요.';
+ try{navigator.clipboard.writeText(c).then(ok,no)}catch(e){no()}};
+$('imp').onclick=()=>{try{const s=$('code').value.trim();if(!s.startsWith('TQ1:'))throw 0;const d=JSON.parse(atob(s.slice(4)));let n=0;
+ for(const t of TEN){const v=d[t.k];if(!v)continue;const a=ST[t.k]||(ST[t.k]={n:0,c:0,ms:0});a.n+=+v.n||0;a.c+=+v.c||0;a.ms+=+v.ms||0;n+=+v.n||0}
+ save('tq-stat-v1',ST);bars();$('code').value='';$('smsg').textContent=`${n}문제 기록을 더했어요.`}catch(e){$('smsg').textContent='코드를 읽지 못했어요. 내보낸 코드를 통째로 붙여 넣었는지 확인해 주세요.'}};
+const KM='awsedftgyhuj';
+addEventListener('keydown',e=>{
+ if(e.metaKey||e.ctrlKey||e.altKey||/^(TEXTAREA|INPUT)$/.test(e.target.tagName))return;
+ if(e.key===' '){e.preventDefault();$('play').click();return}
+ if(e.key==='Enter'){e.preventDefault();$('next').click();return}
+ if(!Q||Q.done)return;
+ if(Q.kind==='name'&&/^[1-7]$/.test(e.key)){const b=$('btns').children[+e.key-1];if(b){audio();answerK(b.dataset.k,b)}}
+ if(Q.kind==='find'){const i=KM.indexOf(e.key.toLowerCase());if(i>=0){audio();answerPc(i)}}
+});
+
+mq.addEventListener&&mq.addEventListener('change',paint);
+{let sx=0,sy=0;const sg=$('stage');
+ sg.addEventListener('touchstart',e=>{sx=e.touches[0].clientX;sy=e.touches[0].clientY},{passive:true});
+ sg.addEventListener('touchend',e=>{const t=e.changedTouches[0],dx=t.clientX-sx,dy=t.clientY-sy;if(dx<-60&&Math.abs(dy)<50){audio();newQ()}},{passive:true});}
+score();bars();newQ();
+}
+</script>
+</body>
+</html>
