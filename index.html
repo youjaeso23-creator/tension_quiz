@@ -107,7 +107,8 @@ h1{font-size:clamp(30px,4.4vw,48px);line-height:1.05;margin:0;font-weight:700}
 .bar span{color:var(--mute);font-size:14px;text-align:end;white-space:nowrap}
 #sync{margin-top:24px}
 #code{width:100%;margin-top:8px;font:16px/1.4 ui-monospace,monospace;padding:10px;border:2px solid var(--line);border-radius:12px;background:var(--panel);color:var(--ink);resize:vertical}
-#reset,#allr{background:var(--panel);border:2px solid var(--line);margin-top:8px;font-size:15px}
+#reset.warn{background:var(--bad)!important;border-color:var(--bad)!important;color:#fff}
+#reset,#allr,#defs{background:var(--panel);border:2px solid var(--line);margin-top:8px;font-size:15px}
 </style>
 <section class="band"><div class="wrap" id="cols">
   <div id="set">
@@ -121,6 +122,7 @@ h1{font-size:clamp(30px,4.4vw,48px);line-height:1.05;margin:0;font-weight:700}
     <div class="row"><div class="lab">출제할 텐션</div><div class="chips" id="tns"></div></div>
     <div class="row"><div class="lab">옵션</div><div class="chips" id="opts"></div>
       <div class="note">'어울리는 텐션만'을 켜면 코드마다 실제로 쓰이는 텐션만 나옵니다(예: maj7에서 11, m7에서 ♭9 제외). 코드 구성음과 같은 음이 되는 텐션은 항상 빠집니다.</div></div>
+    <button id="defs" type="button">설정 기본값으로</button>
   </div>
   <div id="stat">
     <h2>텐션별 기록</h2>
@@ -183,7 +185,8 @@ const LO=48,HI=84,BLK=[1,3,6,8,10];
 
 const load=(k,d)=>{try{const v=JSON.parse(localStorage.getItem(k));return v?Object.assign(d,v):d}catch(e){return d}};
 const save=(k,v)=>{try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}};
-const S=load('tq-set-v1',{mode:'name',show:'both',chs:['maj7','7','m7','m7b5'],tns:TEN.map(t=>t.k),rts:ROOTS.map(r=>r.n),nat:true,name:true,auto:true});
+const DEF=()=>({mode:'name',show:'both',chs:['maj7','7','m7','m7b5'],tns:TEN.map(t=>t.k),rts:ROOTS.map(r=>r.n),nat:true,name:true,auto:true});
+const S=load('tq-set-v1',DEF());
 let ST=load('tq-stat-v1',{});
 const ses={n:0,c:0,st:0,bs:0};
 let Q=null,ctx=null,bus=null;
@@ -291,6 +294,7 @@ function seg(id,key,items){const el=$(id);const draw=()=>el.innerHTML=items.map(
  el.onclick=e=>{const b=e.target.closest('button');if(!b)return;S[key]=b.dataset.v;save('tq-set-v1',S);draw();newQ()}}
 function chips(id,key,items){const el=$(id);const draw=()=>el.innerHTML=items.map(([v,t])=>`<button type="button" data-v="${v}" aria-pressed="${S[key].includes(v)}">${t}</button>`).join('');draw();
  el.onclick=e=>{const b=e.target.closest('button');if(!b)return;const v=b.dataset.v,a=S[key];if(a.includes(v)){if(a.length>1)a.splice(a.indexOf(v),1)}else a.push(v);save('tq-set-v1',S);draw();newQ()}}
+function initSet(){
 seg('mode','mode',[['name','이름 맞히기'],['find','음 찾기'],['mix','섞어서']]);
 seg('show','show',[['both','소리 + 건반'],['ear','소리만'],['eye','건반만']]);
 chips('chs','chs',CH.map(c=>[c.id,'C'+c.sym]));
@@ -300,6 +304,9 @@ $('allr').onclick=()=>{S.rts=ROOTS.map(r=>r.n);save('tq-set-v1',S);rootChips();n
 {const el=$('opts'),O=[['nat','어울리는 텐션만'],['name','코드 이름 표시'],['auto','맞히면 자동으로 다음']];
  const draw=()=>el.innerHTML=O.map(([v,t])=>`<button type="button" data-v="${v}" aria-pressed="${!!S[v]}">${t}</button>`).join('');draw();
  el.onclick=e=>{const b=e.target.closest('button');if(!b)return;S[b.dataset.v]=!S[b.dataset.v];save('tq-set-v1',S);draw();b.dataset.v==='name'&&Q?render():newQ()}}
+}
+initSet();
+$('defs').onclick=()=>{for(const k of Object.keys(S))delete S[k];Object.assign(S,DEF());save('tq-set-v1',S);initSet();newQ()};
 
 // events
 $('btns').onclick=e=>{const b=e.target.closest('button');if(!b)return;audio();b.dataset.k?answerK(b.dataset.k,b):answerPc(+b.dataset.pc)};
@@ -307,7 +314,9 @@ kb.onclick=e=>{const k=e.target.closest('.k');if(!k||!Q)return;audio();if(Q.kind
 $('play').onclick=()=>play(Q&&Q.done&&Q.kind==='find');
 $('skip').onclick=()=>{if(Q&&!Q.done)finish(false,true)};
 $('next').onclick=()=>{audio();newQ()};
-$('reset').onclick=()=>{ST={};save('tq-stat-v1',ST);bars()};
+{let armed=0,tm;const rb=$('reset'),lbl=rb.textContent,off=()=>{armed=0;rb.textContent=lbl;rb.classList.remove('warn')};
+ rb.onclick=()=>{if(!armed){armed=1;rb.textContent='정말 지울까요? 한 번 더 누르면 지워져요';rb.classList.add('warn');clearTimeout(tm);tm=setTimeout(off,4000);return}
+  clearTimeout(tm);ST={};save('tq-stat-v1',ST);bars();off();$('smsg').textContent='기록을 모두 지웠어요.'}}
 $('exp').onclick=()=>{const c='TQ1:'+btoa(JSON.stringify(ST));$('code').value=c;$('code').select();
  const ok=()=>$('smsg').textContent='코드를 복사했어요. 다른 기기에서 붙여 넣고 가져오기를 누르세요.',no=()=>$('smsg').textContent='자동 복사가 막혔어요. 위 칸의 코드를 직접 복사해 주세요.';
  try{navigator.clipboard.writeText(c).then(ok,no)}catch(e){no()}};
