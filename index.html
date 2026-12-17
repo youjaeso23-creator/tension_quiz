@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>텐션 음정 퀴즈</title>
-<meta name="claude:search" content="재즈 화성의 텐션 음(♭9, 9, ♯9, 11, ♯11, ♭13, 13)을 익히는 퀴즈 웹앱입니다. 랜덤 코드와 텐션 음을 소리로 듣거나 건반 화면으로 보고 텐션 이름을 맞히거나, 코드와 텐션 이름을 보고 실제 음을 건반에서 찾습니다. 근음을 고정해 한 조씩 연습할 수도 있습니다. 텐션별 정답률과 반응 시간을 막대로 보여 주고 기록을 코드로 다른 기기에 옮길 수 있는 귀 훈련, 화성학 연습 도구입니다.">
+<meta name="claude:search" content="재즈 화성의 텐션 음(♭9, 9, ♯9, 11, ♯11, ♭13, 13)을 익히는 퀴즈 웹앱입니다. 랜덤 코드와 텐션 음을 소리로 듣거나 건반 화면으로 보고 텐션 이름을 맞히거나, 코드와 텐션 이름을 보고 실제 음을 건반에서 찾습니다. 근음을 고정해 한 조씩 연습할 수도 있습니다. 텐션별 정답률과 반응 시간을 막대로 보여 주고, 텐션 두 개가 함께 나오는 얼터드 조합 모드도 있으며, 기록을 코드로 다른 기기에 옮길 수 있는 귀 훈련, 화성학 연습 도구입니다.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+KR:wght@400;600;700&display=swap" rel="stylesheet">
 <style>
@@ -47,6 +47,7 @@ h1{font-size:clamp(30px,4.4vw,48px);line-height:1.05;margin:0;font-weight:700}
 .k.ct.w{background:var(--ct)}.k.ct.b{background:#c9961c}
 .k.tn{background:var(--tn)!important;color:#fff}
 .k.bad{background:var(--bad)!important;color:#fff}
+.k.sel{box-shadow:inset 0 0 0 4px var(--tn)}
 .k.pick{cursor:pointer}.k.pick:hover{filter:brightness(.93)}
 #fb{min-height:30px;margin-top:14px;font-size:18px;font-weight:600}
 #fb span{display:inline-block;font-size:28px;font-weight:700;animation:pop .35s ease-out}
@@ -83,6 +84,7 @@ h1{font-size:clamp(30px,4.4vw,48px);line-height:1.05;margin:0;font-weight:700}
 #btns button:hover{border-color:var(--tn)}
 #btns button.right{background:var(--tn);border-color:var(--tn);color:#fff}
 #btns button.right small{color:#dfe7ff}
+#btns button.sel{border-color:var(--tn);box-shadow:inset 0 0 0 2px var(--tn)}
 #btns button.wrong{background:var(--bad);border-color:var(--bad);color:#fff}
 #hint{color:var(--mute);font-size:14px;margin-top:10px}
 </style>
@@ -102,6 +104,7 @@ h1{font-size:clamp(30px,4.4vw,48px);line-height:1.05;margin:0;font-weight:700}
 .note{font-size:14px;color:var(--mute);margin-top:6px}
 .bar{display:grid;grid-template-columns:44px minmax(0,1fr) auto;gap:10px;align-items:center;margin-bottom:10px;font-size:15px}
 .bar b{font-size:18px}
+.bar.wide{grid-template-columns:96px minmax(0,1fr) auto}
 .track{height:26px;background:var(--panel);border-radius:8px;overflow:hidden}
 .fill{height:100%;background:var(--tn);border-radius:8px}
 .bar span{color:var(--mute);font-size:14px;text-align:end;white-space:nowrap}
@@ -113,6 +116,8 @@ h1{font-size:clamp(30px,4.4vw,48px);line-height:1.05;margin:0;font-weight:700}
 <section class="band"><div class="wrap" id="cols">
   <div id="set">
     <h2>문제 설정</h2>
+    <div class="row"><div class="lab">훈련 종류</div><div class="seg" id="cnt"></div>
+      <div class="note">텐션 2개: 코드 위에 텐션 두 개가 함께 나오고, 두 개를 다 맞혀야 정답이에요. 기록은 1개 모드와 따로 쌓여요.</div></div>
     <div class="row"><div class="lab">문제 방식</div><div class="seg" id="mode"></div>
       <div class="note">이름 맞히기: 들리거나 보이는 텐션의 이름을 고릅니다. 음 찾기: "E♭7의 ♭13"처럼 주어진 텐션의 실제 음을 고릅니다.</div></div>
     <div class="row"><div class="lab">제시 방법</div><div class="seg" id="show"></div></div>
@@ -121,11 +126,11 @@ h1{font-size:clamp(30px,4.4vw,48px);line-height:1.05;margin:0;font-weight:700}
       <div class="note">모두 선택된 상태에서 근음 하나를 누르면 그 근음만 남아요. 그다음 다른 근음을 눌러 하나씩 더해 가며 넓혀 보세요.</div><button id="allr" type="button">근음 모두 선택</button></div>
     <div class="row"><div class="lab">출제할 텐션</div><div class="chips" id="tns"></div></div>
     <div class="row"><div class="lab">옵션</div><div class="chips" id="opts"></div>
-      <div class="note">'어울리는 텐션만'을 켜면 코드마다 실제로 쓰이는 텐션만 나옵니다(예: maj7에서 11, m7에서 ♭9 제외). 코드 구성음과 같은 음이 되는 텐션은 항상 빠집니다.</div></div>
+      <div class="note">'어울리는 텐션만'을 켜면 코드마다 실제로 쓰이는 텐션만 나옵니다(예: maj7에서 11, m7에서 ♭9 제외). 코드 구성음과 같은 음이 되는 텐션은 항상 빠집니다. '2개 모드는 얼터드만'을 켜면 2개 모드에서 ♭9·♯9·♯11·♭13만 나와요.</div></div>
     <button id="defs" type="button">설정 기본값으로</button>
   </div>
   <div id="stat">
-    <h2>텐션별 기록</h2>
+    <h2 id="statT">텐션별 기록</h2>
     <div id="bars"></div>
     <div class="note">막대는 정답률, 오른쪽은 문제 수와 정답일 때의 평균 반응 시간입니다. 이 브라우저에만 저장됩니다.</div>
     <button id="reset" type="button">기록 초기화</button>
@@ -183,13 +188,15 @@ const acc=a=>a>0?'♯'.repeat(a):'♭'.repeat(-a);
 const spell=(r,s,d)=>{const l=(r.l+d)%7,pc=(r.pc+s)%12;let a=((pc-NAT[l])%12+12)%12;if(a>6)a-=12;return L[l]+acc(a)};
 const LO=48,HI=84,BLK=[1,3,6,8,10];
 
+const ALT=['b9','#9','#11','b13'];
 const load=(k,d)=>{try{const v=JSON.parse(localStorage.getItem(k));return v?Object.assign(d,v):d}catch(e){return d}};
 const save=(k,v)=>{try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}};
-const DEF=()=>({mode:'name',show:'both',chs:['maj7','7','m7','m7b5'],tns:TEN.map(t=>t.k),rts:ROOTS.map(r=>r.n),nat:true,name:true,auto:true});
+const DEF=()=>({cnt:'1',mode:'name',show:'both',chs:['maj7','7','m7','m7b5'],tns:TEN.map(t=>t.k),rts:ROOTS.map(r=>r.n),nat:true,alt:true,name:true,auto:true});
 const S=load('tq-set-v1',DEF());
-let ST=load('tq-stat-v1',{});
-const ses={n:0,c:0,st:0,bs:0};
+let ST=load('tq-stat-v1',{}),ST2=load('tq-stat2-v1',{});
+const SES={'1':{n:0,c:0,st:0,bs:0},'2':{n:0,c:0,st:0,bs:0}};
 let Q=null,ctx=null,bus=null;
+const two=()=>S.cnt==='2';
 
 // keyboard
 const kb=$('kb'),mq=matchMedia('(max-width:700px)');
@@ -226,36 +233,41 @@ function tone(m,t,dur){
  [[1,'triangle',1],[2,'sine',.35],[3,'sine',.12]].forEach(([h,tp,a])=>{const o=ctx.createOscillator(),og=ctx.createGain();o.type=tp;o.frequency.value=f*h;og.gain.value=a;o.connect(og);og.connect(g);o.start(t);o.stop(t+dur+.05)});
 }
 const chordM=()=>Q.ch.tn.map(x=>Q.mr+x);
-const tenM=()=>Q.mr+12+Q.t.s;
+const tenMs=()=>Q.ts.map(t=>Q.mr+12+t.s);
+const tpc=t=>(Q.r.pc+t.s)%12;
 function play(after){
- if(!Q||!audio())return;fresh();const t=ctx.currentTime+.07;
+ if(!Q||!audio())return;fresh();const t=ctx.currentTime+.07,all=[...chordM(),...tenMs()];
  if(Q.kind==='find'&&!Q.done){chordM().forEach(m=>tone(m,t,1.8));return}
- if(after){tone(tenM(),t,1.2);[...chordM(),tenM()].forEach(m=>tone(m,t+.7,2.2));return}
- chordM().forEach(m=>tone(m,t,1.4));tone(tenM(),t+.95,1.1);[...chordM(),tenM()].forEach(m=>tone(m,t+1.9,2.4));
+ if(after){tenMs().forEach(m=>tone(m,t,1.2));all.forEach(m=>tone(m,t+.7,2.2));return}
+ chordM().forEach(m=>tone(m,t,1.4));tenMs().forEach(m=>tone(m,t+.95,1.1));all.forEach(m=>tone(m,t+1.9,2.4));
 }
 
 // question
 const pick=a=>a[Math.floor(Math.random()*a.length)];
 function cands(ch){return TEN.filter(t=>S.tns.includes(t.k)&&(!S.nat||ch.av.includes(t.k))&&!ch.tn.includes(t.s%12))}
+const okPair=(a,b)=>a.d!==b.d||(a.k==='b9'&&b.k==='#9');
+function pairs(ch){const c=cands(ch).filter(t=>!S.alt||ALT.includes(t.k)),o=[];for(let i=0;i<c.length;i++)for(let j=i+1;j<c.length;j++)if(okPair(c[i],c[j]))o.push([c[i],c[j]]);return o}
 function newQ(){
- const pool=CH.filter(c=>S.chs.includes(c.id)&&cands(c).length);
- if(!pool.length){Q=null;$('chord').textContent='—';$('ask').textContent='선택한 코드와 텐션 조합으로 낼 수 있는 문제가 없어요. 설정을 넓혀 주세요.';paint();$('btns').innerHTML='';return}
- const ch=pick(pool),r=pick(ROOTS.filter(x=>S.rts.includes(x.n))),t=pick(cands(ch));
+ score();bars();
+ const opts=c=>two()?pairs(c):cands(c).map(t=>[t]);
+ const pool=CH.filter(c=>S.chs.includes(c.id)&&opts(c).length);
+ if(!pool.length){Q=null;$('chord').textContent='—';$('ask').textContent=two()?'선택한 설정으로는 텐션 두 개짜리 문제를 낼 수 없어요. 코드 종류에 7을 넣거나 옵션을 바꿔 주세요.':'선택한 코드와 텐션 조합으로 낼 수 있는 문제가 없어요. 설정을 넓혀 주세요.';paint();$('btns').innerHTML='';return}
+ const ch=pick(pool),r=pick(ROOTS.filter(x=>S.rts.includes(x.n))),ts=pick(opts(ch));
  const kind=S.mode==='mix'?pick(['name','find']):S.mode;
- Q={ch,r,t,kind,mr:LO+r.pc,done:false,t0:performance.now(),bad:null};
+ Q={ch,r,ts,kind,mr:LO+r.pc,done:false,t0:performance.now(),bad:[],picks:[],selM:[]};
  render();if(S.show!=='eye')play();if(kind==='name'&&S.show==='ear')Q.t0+=1020;
 }
 function cname(){return pretty(Q.r.n)+Q.ch.sym}
 function render(){
- const f=Q.kind==='find';
+ const f=Q.kind==='find',n=Q.ts.length;
  $('chord').textContent=(f||S.name||Q.done)?cname():'? 코드';
- $('ask').innerHTML=f?`이 코드의 <em>${Q.t.t}</em> 는 어떤 음?`:(S.show==='ear'?'들리는 텐션은?':'파란 건반의 텐션은?');
- $('ansT').textContent=f?'음 고르기 — 건반을 눌러도 돼요':'텐션 이름 고르기';
+ $('ask').innerHTML=f?`이 코드의 <em>${Q.ts.map(t=>t.t).join(', ')}</em> ${n>1?'두 음은?':'는 어떤 음?'}`:(S.show==='ear'?(n>1?'들리는 텐션 두 개는?':'들리는 텐션은?'):(n>1?'파란 건반의 텐션 두 개는?':'파란 건반의 텐션은?'));
+ $('ansT').textContent=f?(n>1?'음 두 개 고르기 — 건반을 눌러도 돼요':'음 고르기 — 건반을 눌러도 돼요'):(n>1?'텐션 두 개 고르기':'텐션 이름 고르기');
  $('fb').innerHTML='';$('stage').classList.remove('good','miss');
  for(const id of ['q','kbw']){const e=$(id);e.classList.remove('slin');void e.offsetWidth;e.classList.add('slin')}
- const tl=TEN.filter(t=>S.tns.includes(t.k));
- $('btns').innerHTML=f?PCN.map((n,i)=>`<button type="button" data-pc="${i}">${n}</button>`).join(''):tl.map(t=>`<button type="button" data-k="${t.k}">${t.t}</button>`).join('');
- $('hint').textContent=f?'컴퓨터 키보드: A W S E D F T G Y H U J = C부터 B까지':'단축키: 키보드 숫자 1–'+tl.length+' (왼쪽 버튼부터 차례로)';
+ const tl=TEN.filter(t=>S.tns.includes(t.k)&&(n<2||!S.alt||ALT.includes(t.k)));
+ $('btns').innerHTML=f?PCN.map((x,i)=>`<button type="button" data-pc="${i}">${x}</button>`).join(''):tl.map(t=>`<button type="button" data-k="${t.k}">${t.t}</button>`).join('');
+ $('hint').textContent=(f?'컴퓨터 키보드: A W S E D F T G Y H U J = C부터 B까지':'단축키: 키보드 숫자 1–'+tl.length+' (왼쪽 버튼부터 차례로)')+(n>1?' · 두 개를 고르면 바로 채점해요. 고른 것을 다시 누르면 취소돼요.':'');
  paint();
 }
 function paint(){
@@ -265,28 +277,49 @@ function paint(){
  const vis=Q.done||S.show!=='ear';
  if(Q.kind==='find'&&!Q.done)keys.forEach(k=>k.classList.add('pick'));
  if(vis)chordM().forEach((m,i)=>{const k=keyOf(m);k.classList.add('ct');k.textContent=Q.ch.lb[i]});
- if(Q.bad!=null){const k=keyOf(Q.bad);if(k){k.classList.add('bad');k.textContent='✕'}}
- if(Q.done||(vis&&Q.kind==='name')){const k=keyOf(tenM());k.classList.add('tn');k.innerHTML=Q.done?`${Q.t.t}<br>${pretty(spell(Q.r,Q.t.s,Q.t.d))}`:'?'}
+ if(!Q.done)Q.selM.forEach(m=>{const k=keyOf(m);if(k)k.classList.add('sel')});
+ Q.bad.forEach(m=>{const k=keyOf(m);if(k){k.classList.add('bad');k.textContent='✕'}});
+ if(Q.done||(vis&&Q.kind==='name'))Q.ts.forEach(t=>{const k=keyOf(Q.mr+12+t.s);k.classList.add('tn');k.innerHTML=Q.done?`${t.t}<br>${pretty(spell(Q.r,t.s,t.d))}`:'?'});
 }
+const cKey=ts=>ts.map(t=>t.k).join('+');
 function finish(ok,skipped){
- Q.done=true;const ms=Math.max(0,performance.now()-Q.t0),k=Q.t.k;
- const s=ST[k]||(ST[k]={n:0,c:0,ms:0});s.n++;if(ok){s.c++;s.ms+=ms}save('tq-stat-v1',ST);
- ses.n++;if(ok){ses.c++;ses.st++;ses.bs=Math.max(ses.bs,ses.st)}else ses.st=0;
- const sp=spell(Q.r,Q.t.s,Q.t.d),enh=/♯♯|♭♭|^(E♯|B♯|F♭|C♭)/.test(pretty(sp))?` (= ${PCN[(Q.r.pc+Q.t.s)%12]})`:'';
- $('fb').innerHTML=`<span class="${ok?'ok':'no'}">${skipped?'정답':ok?'정답!':'아쉬워요'}</span> — ${cname()}의 ${Q.t.t} = ${pretty(sp)}${enh}${ok?` · ${(ms/1000).toFixed(1)}초`:''}`;
+ Q.done=true;const ms=Math.max(0,performance.now()-Q.t0),n=Q.ts.length;
+ const [store,sk,key]=n>1?[ST2,'tq-stat2-v1',cKey(Q.ts)]:[ST,'tq-stat-v1',Q.ts[0].k];
+ const s=store[key]||(store[key]={n:0,c:0,ms:0});s.n++;if(ok){s.c++;s.ms+=ms}save(sk,store);
+ const ses=SES[n>1?'2':'1'];ses.n++;if(ok){ses.c++;ses.st++;ses.bs=Math.max(ses.bs,ses.st)}else ses.st=0;
+ const parts=Q.ts.map(t=>{const sp=pretty(spell(Q.r,t.s,t.d)),enh=/♯♯|♭♭|^(E♯|B♯|F♭|C♭)/.test(sp)?` (= ${PCN[tpc(t)]})`:'';return `${t.t} = ${sp}${enh}`}).join(', ');
+ $('fb').innerHTML=`<span class="${ok?'ok':'no'}">${skipped?'정답':ok?'정답!':'아쉬워요'}</span> — ${cname()}의 ${parts}${ok?` · ${(ms/1000).toFixed(1)}초`:''}`;
  $('chord').textContent=cname();
  $('stage').classList.add(ok?'good':'miss');
- [...$('btns').children].forEach(b=>{if(b.dataset.k===k||(b.dataset.pc!=null&&+b.dataset.pc===(Q.r.pc+Q.t.s)%12))b.classList.add('right')});
+ const rk=Q.ts.map(t=>t.k),rp=Q.ts.map(tpc);
+ [...$('btns').children].forEach(b=>{b.classList.remove('sel');if(rk.includes(b.dataset.k)||(b.dataset.pc!=null&&rp.includes(+b.dataset.pc)))b.classList.add('right')});
  paint();score();bars();
  if(Q.kind==='find')play(true);
- if(ok&&S.auto)setTimeout(()=>{if(Q&&Q.done)newQ()},Q.kind==='find'?1900:1200);
+ if(ok&&S.auto)setTimeout(()=>{if(Q&&Q.done)newQ()},(Q.kind==='find'?1900:1200)+(n>1?400:0));
 }
-function answerK(k,btn){if(!Q||Q.done)return;const ok=k===Q.t.k;if(!ok)btn.classList.add('wrong');finish(ok)}
-function answerPc(pc,m){if(!Q||Q.done)return;const ok=pc===(Q.r.pc+Q.t.s)%12;if(!ok){Q.bad=m??(LO+12+pc);const b=[...$('btns').children].find(b=>+b.dataset.pc===pc);if(b)b.classList.add('wrong')}finish(ok)}
-function score(){$('sc').textContent=`${ses.c} / ${ses.n}`;$('st').textContent=ses.st;$('bs').textContent=ses.bs}
+function judge(){
+ const n=Q.ts.length;let ok;
+ if(Q.kind==='find'){const rp=Q.ts.map(tpc);ok=Q.picks.every(p=>rp.includes(p))&&new Set(Q.picks).size===n;
+  Q.picks.forEach((p,i)=>{if(!rp.includes(p)){Q.bad.push(Q.selM[i]);const b=[...$('btns').children].find(b=>+b.dataset.pc===p);if(b)b.classList.add('wrong')}})}
+ else{const rk=Q.ts.map(t=>t.k);ok=Q.picks.every(k=>rk.includes(k));
+  Q.picks.forEach(k=>{if(!rk.includes(k)){const b=[...$('btns').children].find(b=>b.dataset.k===k);if(b)b.classList.add('wrong')}})}
+ finish(ok);
+}
+function choose(v,m){
+ if(!Q||Q.done)return;
+ const i=Q.picks.indexOf(v),btn=[...$('btns').children].find(b=>Q.kind==='find'?+b.dataset.pc===v:b.dataset.k===v);
+ if(i>=0){Q.picks.splice(i,1);Q.selM.splice(i,1);if(btn)btn.classList.remove('sel');paint();return}
+ Q.picks.push(v);Q.selM.push(m??(LO+12+(+v)));if(btn)btn.classList.add('sel');
+ if(Q.picks.length>=Q.ts.length)judge();else paint();
+}
+function score(){const s=SES[S.cnt];$('sc').textContent=`${s.c} / ${s.n}`;$('st').textContent=s.st;$('bs').textContent=s.bs}
+const row=(lab,s,cls)=>{const p=s.n?Math.round(s.c/s.n*100):0;return `<div class="bar${cls}"><b>${lab}</b><div class="track"><div class="fill" style="width:${p}%"></div></div><span>${s.n?`${p}% · ${s.n}문제${s.c?` · ${(s.ms/s.c/1000).toFixed(1)}초`:''}`:'기록 없음'}</span></div>`};
 function bars(){
- $('bars').innerHTML=TEN.map(t=>{const s=ST[t.k]||{n:0,c:0,ms:0},p=s.n?Math.round(s.c/s.n*100):0;
-  return `<div class="bar"><b>${t.t}</b><div class="track"><div class="fill" style="width:${p}%"></div></div><span>${s.n?`${p}% · ${s.n}문제${s.c?` · ${(s.ms/s.c/1000).toFixed(1)}초`:''}`:'기록 없음'}</span></div>`}).join('');
+ $('statT').textContent=two()?'텐션 2개 조합별 기록':'텐션별 기록';
+ if(!two()){$('bars').innerHTML=TEN.map(t=>row(t.t,ST[t.k]||{n:0,c:0,ms:0},'')).join('');return}
+ const ks=[];for(let i=0;i<TEN.length;i++)for(let j=i+1;j<TEN.length;j++)if(okPair(TEN[i],TEN[j]))ks.push([TEN[i],TEN[j]]);
+ const h=ks.filter(p=>ST2[cKey(p)]).map(p=>row(p.map(t=>t.t).join('·'),ST2[cKey(p)],' wide')).join('');
+ $('bars').innerHTML=h||'<div class="note">아직 기록이 없어요. 문제를 풀면 조합별로 쌓여요.</div>';
 }
 
 // settings UI
@@ -295,13 +328,14 @@ function seg(id,key,items){const el=$(id);const draw=()=>el.innerHTML=items.map(
 function chips(id,key,items){const el=$(id);const draw=()=>el.innerHTML=items.map(([v,t])=>`<button type="button" data-v="${v}" aria-pressed="${S[key].includes(v)}">${t}</button>`).join('');draw();
  el.onclick=e=>{const b=e.target.closest('button');if(!b)return;const v=b.dataset.v,a=S[key];if(a.includes(v)){if(a.length>1)a.splice(a.indexOf(v),1)}else a.push(v);save('tq-set-v1',S);draw();newQ()}}
 function initSet(){
+seg('cnt','cnt',[['1','텐션 1개'],['2','텐션 2개']]);
 seg('mode','mode',[['name','이름 맞히기'],['find','음 찾기'],['mix','섞어서']]);
 seg('show','show',[['both','소리 + 건반'],['ear','소리만'],['eye','건반만']]);
 chips('chs','chs',CH.map(c=>[c.id,'C'+c.sym]));
 chips('tns','tns',TEN.map(t=>[t.k,t.t]));
 const rootChips=()=>{chips('rts','rts',ROOTS.map(r=>[r.n,pretty(r.n)]));const el=$('rts'),f=el.onclick;el.onclick=e=>{const b=e.target.closest('button');if(b&&S.rts.length===ROOTS.length){S.rts=[b.dataset.v];save('tq-set-v1',S);rootChips();newQ();return}f(e)}};rootChips();
 $('allr').onclick=()=>{S.rts=ROOTS.map(r=>r.n);save('tq-set-v1',S);rootChips();newQ()};
-{const el=$('opts'),O=[['nat','어울리는 텐션만'],['name','코드 이름 표시'],['auto','맞히면 자동으로 다음']];
+{const el=$('opts'),O=[['nat','어울리는 텐션만'],['alt','2개 모드는 얼터드만'],['name','코드 이름 표시'],['auto','맞히면 자동으로 다음']];
  const draw=()=>el.innerHTML=O.map(([v,t])=>`<button type="button" data-v="${v}" aria-pressed="${!!S[v]}">${t}</button>`).join('');draw();
  el.onclick=e=>{const b=e.target.closest('button');if(!b)return;S[b.dataset.v]=!S[b.dataset.v];save('tq-set-v1',S);draw();b.dataset.v==='name'&&Q?render():newQ()}}
 }
@@ -309,35 +343,37 @@ initSet();
 $('defs').onclick=()=>{for(const k of Object.keys(S))delete S[k];Object.assign(S,DEF());save('tq-set-v1',S);initSet();newQ()};
 
 // events
-$('btns').onclick=e=>{const b=e.target.closest('button');if(!b)return;audio();b.dataset.k?answerK(b.dataset.k,b):answerPc(+b.dataset.pc)};
-kb.onclick=e=>{const k=e.target.closest('.k');if(!k||!Q)return;audio();if(Q.kind==='find'&&!Q.done)answerPc(k.dataset.m%12,+k.dataset.m);else{fresh();tone(+k.dataset.m,ctx.currentTime+.07,1.2)}};
+$('btns').onclick=e=>{const b=e.target.closest('button');if(!b)return;audio();b.dataset.k?choose(b.dataset.k):choose(+b.dataset.pc)};
+kb.onclick=e=>{const k=e.target.closest('.k');if(!k||!Q)return;audio();if(Q.kind==='find'&&!Q.done)choose(k.dataset.m%12,+k.dataset.m);else{fresh();tone(+k.dataset.m,ctx.currentTime+.07,1.2)}};
 $('play').onclick=()=>play(Q&&Q.done&&Q.kind==='find');
 $('skip').onclick=()=>{if(Q&&!Q.done)finish(false,true)};
 $('next').onclick=()=>{audio();newQ()};
 {let armed=0,tm;const rb=$('reset'),lbl=rb.textContent,off=()=>{armed=0;rb.textContent=lbl;rb.classList.remove('warn')};
- rb.onclick=()=>{if(!armed){armed=1;rb.textContent='정말 지울까요? 한 번 더 누르면 지워져요';rb.classList.add('warn');clearTimeout(tm);tm=setTimeout(off,4000);return}
-  clearTimeout(tm);ST={};save('tq-stat-v1',ST);bars();off();$('smsg').textContent='기록을 모두 지웠어요.'}}
-$('exp').onclick=()=>{const c='TQ1:'+btoa(JSON.stringify(ST));$('code').value=c;$('code').select();
+ rb.onclick=()=>{if(!armed){armed=1;rb.textContent=(two()?'2개':'1개')+' 모드 기록을 정말 지울까요? 한 번 더 누르면 지워져요';rb.classList.add('warn');clearTimeout(tm);tm=setTimeout(off,4000);return}
+  clearTimeout(tm);if(two()){ST2={};save('tq-stat2-v1',ST2)}else{ST={};save('tq-stat-v1',ST)}bars();off();$('smsg').textContent=(two()?'텐션 2개':'텐션 1개')+' 모드 기록을 모두 지웠어요.'}}
+$('exp').onclick=()=>{const c='TQ2:'+btoa(JSON.stringify({a:ST,b:ST2}));$('code').value=c;$('code').select();
  const ok=()=>$('smsg').textContent='코드를 복사했어요. 다른 기기에서 붙여 넣고 가져오기를 누르세요.',no=()=>$('smsg').textContent='자동 복사가 막혔어요. 위 칸의 코드를 직접 복사해 주세요.';
  try{navigator.clipboard.writeText(c).then(ok,no)}catch(e){no()}};
-$('imp').onclick=()=>{try{const s=$('code').value.trim();if(!s.startsWith('TQ1:'))throw 0;const d=JSON.parse(atob(s.slice(4)));let n=0;
- for(const t of TEN){const v=d[t.k];if(!v)continue;const a=ST[t.k]||(ST[t.k]={n:0,c:0,ms:0});a.n+=+v.n||0;a.c+=+v.c||0;a.ms+=+v.ms||0;n+=+v.n||0}
- save('tq-stat-v1',ST);bars();$('code').value='';$('smsg').textContent=`${n}문제 기록을 더했어요.`}catch(e){$('smsg').textContent='코드를 읽지 못했어요. 내보낸 코드를 통째로 붙여 넣었는지 확인해 주세요.'}};
+const merge=(dst,src,okKey)=>{let n=0;for(const k in src){if(!okKey(k))continue;const v=src[k],a=dst[k]||(dst[k]={n:0,c:0,ms:0});a.n+=+v.n||0;a.c+=+v.c||0;a.ms+=+v.ms||0;n+=+v.n||0}return n};
+$('imp').onclick=()=>{try{const s=$('code').value.trim(),v=s.slice(0,4);if(v!=='TQ1:'&&v!=='TQ2:')throw 0;const d=JSON.parse(atob(s.slice(4)));
+ const one=v==='TQ1:'?d:d.a||{},tw=v==='TQ2:'?d.b||{}:{};
+ const n=merge(ST,one,k=>TEN.some(t=>t.k===k))+merge(ST2,tw,k=>/^[#b0-9]+\+[#b0-9]+$/.test(k));
+ save('tq-stat-v1',ST);save('tq-stat2-v1',ST2);bars();$('code').value='';$('smsg').textContent=`${n}문제 기록을 더했어요.`}catch(e){$('smsg').textContent='코드를 읽지 못했어요. 내보낸 코드를 통째로 붙여 넣었는지 확인해 주세요.'}};
 const KM='awsedftgyhuj';
 addEventListener('keydown',e=>{
  if(e.metaKey||e.ctrlKey||e.altKey||/^(TEXTAREA|INPUT)$/.test(e.target.tagName))return;
  if(e.key===' '){e.preventDefault();$('play').click();return}
  if(e.key==='Enter'){e.preventDefault();$('next').click();return}
  if(!Q||Q.done)return;
- if(Q.kind==='name'&&/^[1-7]$/.test(e.key)){const b=$('btns').children[+e.key-1];if(b){audio();answerK(b.dataset.k,b)}}
- if(Q.kind==='find'){const i=KM.indexOf(e.key.toLowerCase());if(i>=0){audio();answerPc(i)}}
+ if(Q.kind==='name'&&/^[1-7]$/.test(e.key)){const b=$('btns').children[+e.key-1];if(b){audio();choose(b.dataset.k)}}
+ if(Q.kind==='find'){const i=KM.indexOf(e.key.toLowerCase());if(i>=0){audio();choose(i)}}
 });
 
 mq.addEventListener&&mq.addEventListener('change',paint);
 {let sx=0,sy=0;const sg=$('stage');
  sg.addEventListener('touchstart',e=>{sx=e.touches[0].clientX;sy=e.touches[0].clientY},{passive:true});
  sg.addEventListener('touchend',e=>{const t=e.changedTouches[0],dx=t.clientX-sx,dy=t.clientY-sy;if(dx<-60&&Math.abs(dy)<50){audio();newQ()}},{passive:true});}
-score();bars();newQ();
+newQ();
 }
 </script>
 </body>
